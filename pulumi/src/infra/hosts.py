@@ -6,7 +6,7 @@ import pulumi
 import pulumi_linode as linode
 
 from infra.addresses import public_ipv4
-from infra.playbook import user_data
+from infra.playbook import ssh_key, user_data
 
 PROTECTED = pulumi.ResourceOptions(protect=True)
 
@@ -194,10 +194,10 @@ def declare(host: Host) -> linode.Instance:
 def declare_bootstrapped(host: BootstrappedHost) -> linode.Instance:
     """Declares a Linode that cloud-init bootstraps on its first boot.
 
-    Root gets the SSH keys of the Linode user Pulumi runs as, which the API
-    requires for an image deploy; cloud-init then disables root logins. The
-    user-data only matters on first boot, so later changes to it are ignored
-    rather than offered as an update.
+    Root gets the same SSH key as the users cloud-init creates, since the API
+    requires a key or password for an image deploy; cloud-init then disables
+    root logins. The user-data only matters on first boot, so later changes to
+    it are ignored rather than offered as an update.
     """
     return linode.Instance(
         host.label,
@@ -206,11 +206,15 @@ def declare_bootstrapped(host: BootstrappedHost) -> linode.Instance:
         type=host.type,
         tags=host.tags,
         image=host.image,
-        authorized_users=[linode.get_profile().username],
+        authorized_keys=[ssh_key()],
         metadatas=[
             linode.InstanceMetadataArgs(
                 user_data=pulumi.Output.secret(user_data(host.label))
             )
         ],
-        opts=pulumi.ResourceOptions(protect=True, ignore_changes=["metadatas"]),
+        opts=pulumi.ResourceOptions(
+            protect=True,
+            ignore_changes=["metadatas"],
+            additional_secret_outputs=["metadatas"],
+        ),
     )

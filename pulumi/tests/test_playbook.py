@@ -3,8 +3,9 @@ import os
 import re
 
 import pytest
+import yaml
 
-from infra.playbook import REPO_ROOT, UserDataError, sshd_port, user_data
+from infra.playbook import REPO_ROOT, UserDataError, ssh_key, sshd_port, user_data
 
 STAND_IN_HASHES = {
     "WBHEGEDUS_PASSWORD_HASH": "$6$wbhegedussalt$wbhegedushash",
@@ -16,6 +17,13 @@ def test_sshd_port_is_the_port_cloud_init_moves_sshd_to() -> None:
     template = (REPO_ROOT / "cloud-init" / "user-data.yml").read_text()
     ports = re.findall(r"^\s*Port (\d+)$", template, re.MULTILINE)
     assert ports == [str(sshd_port())]
+
+
+def test_ssh_key_is_the_one_key_cloud_init_authorizes_for_every_user() -> None:
+    template = yaml.safe_load((REPO_ROOT / "cloud-init" / "user-data.yml").read_text())
+    keys = {key for user in template["users"] for key in user["ssh_authorized_keys"]}
+    assert keys == {ssh_key()}
+    assert ssh_key().startswith("ssh-ed25519 ")
 
 
 def test_user_data_is_the_rendered_template_base64_encoded(

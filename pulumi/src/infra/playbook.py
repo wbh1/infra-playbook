@@ -19,6 +19,12 @@ def sshd_port() -> int:
         return int(yaml.safe_load(f)["sshd_port"])
 
 
+def ssh_key() -> str:
+    """Returns the SSH key cloud-init authorizes for the users it creates."""
+    with (REPO_ROOT / "cloud-init" / "user-data.yml").open() as f:
+        return yaml.safe_load(f)["users"][0]["ssh_authorized_keys"][0]
+
+
 def user_data(fqdn: str) -> str:
     """Renders a host's cloud-init user-data, base64-encoded for Linode Metadata.
 
