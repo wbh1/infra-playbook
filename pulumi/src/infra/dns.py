@@ -51,6 +51,19 @@ ZONES = [
 ]
 
 
+def zone_and_name(fqdn: str, zones: list[str]) -> tuple[str, str]:
+    """Splits a name into the most specific zone it is in and its name there.
+
+    Raises:
+        ValueError: The name is in none of the zones.
+    """
+    containing = [z for z in zones if fqdn == z or fqdn.endswith(f".{z}")]
+    if not containing:
+        raise ValueError(f"{fqdn} is in none of the zones {zones}")
+    zone = max(containing, key=len)
+    return zone, fqdn.removesuffix(zone).removesuffix(".")
+
+
 def records(hosts: dict[str, linode.Instance]) -> dict[str, list[Record]]:
     """Returns each zone's records; records for hosts track the hosts' addresses."""
     blog = hosts["wbhegedus.me"]
@@ -144,3 +157,29 @@ def declare(zone: Zone, zone_records: list[Record]) -> linode.Domain:
             opts=PROTECTED,
         )
     return domain
+
+
+def declare_host_records(
+    fqdn: str, instance: linode.Instance, domains: dict[str, linode.Domain]
+) -> None:
+    """Declares the A record for a host and the reverse DNS that points back.
+
+    Linode only sets reverse DNS that the forward record already resolves to,
+    so the reverse DNS waits for the A record and retries until it resolves.
+    """
+    zone, name = zone_and_name(fqdn, list(domains))
+    address = public_address(instance)
+    record = linode.DomainRecord(
+        f"{zone}-{name}-a",
+        domain_id=domains[zone].id.apply(int),
+        name=name,
+        record_type="A",
+        target=address,
+    )
+    linode.Rdns(
+        fqdn,
+        address=address,
+        rdns=fqdn,
+        wait_for_available=True,
+        opts=pulumi.ResourceOptions(depends_on=[record]),
+    )

@@ -1,4 +1,4 @@
-"""Linodes, with their disks, boot configs, and attached volumes."""
+"""Linodes, with their disks, boot configs, attached volumes, and user-data."""
 
 from dataclasses import dataclass
 
@@ -6,6 +6,7 @@ import pulumi
 import pulumi_linode as linode
 
 from infra.addresses import public_ipv4
+from infra.playbook import user_data
 
 PROTECTED = pulumi.ResourceOptions(protect=True)
 
@@ -98,6 +99,29 @@ HOSTS = [
 ]
 
 
+@dataclass(frozen=True)
+class BootstrappedHost:
+    """A Linode deployed from an image, set up by cloud-init and then Ansible.
+
+    Attributes:
+        label: The Linode's label, which is also its fully qualified name.
+        region: The Linode region the host runs in.
+        type: The Linode plan.
+        tags: Tags on the Linode; the Ansible inventory groups hosts by them.
+        image: The image the Linode is deployed from. Changing it replaces the
+            Linode, so set it per host.
+    """
+
+    label: str
+    region: str
+    type: str
+    tags: list[str]
+    image: str
+
+
+BOOTSTRAPPED_HOSTS: list[BootstrappedHost] = []
+
+
 def public_address(instance: linode.Instance) -> pulumi.Output[str]:
     """Returns the instance's public IPv4 address."""
     return instance.ipv4s.apply(public_ipv4)
@@ -165,3 +189,28 @@ def declare(host: Host) -> linode.Instance:
             opts=PROTECTED,
         )
     return instance
+
+
+def declare_bootstrapped(host: BootstrappedHost) -> linode.Instance:
+    """Declares a Linode that cloud-init bootstraps on its first boot.
+
+    Root gets the SSH keys of the Linode user Pulumi runs as, which the API
+    requires for an image deploy; cloud-init then disables root logins. The
+    user-data only matters on first boot, so later changes to it are ignored
+    rather than offered as an update.
+    """
+    return linode.Instance(
+        host.label,
+        label=host.label,
+        region=host.region,
+        type=host.type,
+        tags=host.tags,
+        image=host.image,
+        authorized_users=[linode.get_profile().username],
+        metadatas=[
+            linode.InstanceMetadataArgs(
+                user_data=pulumi.Output.secret(user_data(host.label))
+            )
+        ],
+        opts=pulumi.ResourceOptions(protect=True, ignore_changes=["metadatas"]),
+    )

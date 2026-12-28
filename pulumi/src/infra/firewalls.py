@@ -3,14 +3,22 @@
 import pulumi
 import pulumi_linode as linode
 
+from infra.playbook import sshd_port
+
 PROTECTED = pulumi.ResourceOptions(protect=True)
 
 ANY_IPV4 = ["0.0.0.0/0"]
 ANY_IPV6 = ["::/0"]
 
 
-def declare(hosts: dict[str, linode.Instance]) -> None:
-    """Declares the firewalls and the hosts each one is attached to."""
+def declare(
+    hosts: dict[str, linode.Instance], bootstrapped: list[linode.Instance]
+) -> None:
+    """Declares the firewalls and the hosts each one is attached to.
+
+    Bootstrapped hosts are behind ping-ssh-only, which admits SSH on the port
+    cloud-init moves sshd to.
+    """
     linode.Firewall(
         "ghost",
         label="ghost",
@@ -47,7 +55,7 @@ def declare(hosts: dict[str, linode.Instance]) -> None:
                 description="Accept inbound SSH",
                 action="ACCEPT",
                 protocol="TCP",
-                ports="22",
+                ports=str(sshd_port()),
                 ipv4s=ANY_IPV4,
                 ipv6s=ANY_IPV6,
             ),
@@ -60,5 +68,6 @@ def declare(hosts: dict[str, linode.Instance]) -> None:
                 ipv6s=ANY_IPV6,
             ),
         ],
+        linodes=[instance.id.apply(int) for instance in bootstrapped],
         opts=PROTECTED,
     )

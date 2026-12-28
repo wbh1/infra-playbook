@@ -1,9 +1,25 @@
 """Entry point Pulumi runs; the resources are defined in the infra package."""
 
+import pulumi
+
 from infra import dns, firewalls, hosts
 
 instances = {host.label: hosts.declare(host) for host in hosts.HOSTS}
-firewalls.declare(instances)
+bootstrapped = {
+    host.label: hosts.declare_bootstrapped(host) for host in hosts.BOOTSTRAPPED_HOSTS
+}
+firewalls.declare(instances, list(bootstrapped.values()))
 zone_records = dns.records(instances)
-for zone in dns.ZONES:
-    dns.declare(zone, zone_records[zone.domain])
+domains = {
+    zone.domain: dns.declare(zone, zone_records[zone.domain]) for zone in dns.ZONES
+}
+for fqdn, instance in bootstrapped.items():
+    dns.declare_host_records(fqdn, instance, domains)
+
+pulumi.export(
+    "public_ipv4s",
+    {
+        label: hosts.public_address(instance)
+        for label, instance in (instances | bootstrapped).items()
+    },
+)
