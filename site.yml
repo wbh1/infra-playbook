@@ -1,14 +1,4 @@
 ---
-  - name: bootstrap
-    hosts: all 
-    roles:
-      - bootstrap
-      - willshersystems.sshd
-    vars:
-      ansible_ssh_user: root
-      ansible_ssh_port: 22
-    tags: never, bootstrap
-
   - hosts: all
     become: yes
     roles:
