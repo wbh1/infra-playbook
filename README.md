@@ -2,7 +2,7 @@
 This repo houses my site playbook for my personal infrastructure.
 
 ## Requirements
-1. Ansible >=2.9
+1. Ansible: `mise install` installs it, with the `linode-api4` package the Linode inventory plugin needs
 2. Install the required roles to the `./roles/` directory
    1. `ansible-galaxy role install -r roles/requirements.yml`
 3. Install required collections 
