@@ -5,7 +5,7 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
-cloud_init_src="$repo_root/.cache/cloud-init-src"
+cloud_init_src="${XDG_CACHE_HOME:-$HOME/.cache}/infra-playbook/cloud-init-src"
 cloud_init_version="25.3"
 out_dir="$(mktemp -d)"
 trap 'rm -rf "$out_dir"' EXIT
@@ -17,14 +17,21 @@ cd "$repo_root"
 ansible-playbook -i localhost, cloud-init.yml -e "fqdn=$fqdn" -e "user_data_dir=$out_dir" >/dev/null
 
 if [[ ! -d "$cloud_init_src" ]]; then
-  git clone -q --depth 1 --branch "$cloud_init_version" \
-    https://github.com/canonical/cloud-init "$cloud_init_src" 2>/dev/null
+  mkdir -p "$cloud_init_src"
+  curl -sSfL "https://github.com/canonical/cloud-init/archive/refs/tags/$cloud_init_version.tar.gz" \
+    | tar -xz -C "$cloud_init_src" --strip-components=1
 fi
 
-PYTHONPATH="$cloud_init_src" uv run -q --no-project --python 3.12 \
+# The validator always warns that no datasource was detected, so its stderr
+# is shown only when validation fails; that is where it reports the reason.
+# It echoes the offending config, so password hashes are redacted.
+if ! PYTHONPATH="$cloud_init_src" uv run -q --no-project --python 3.12 \
   --with jsonschema --with pyyaml --with jinja2 --with configobj \
   --with requests --with jsonpatch --with netifaces \
-  python -m cloudinit.cmd.main schema -c "$user_data" 2>/dev/null
+  python -m cloudinit.cmd.main schema -c "$user_data" 2>"$out_dir/schema.err"; then
+  sed -E 's/\$6\$[^'"'"'" ]*/<password hash>/g' "$out_dir/schema.err" >&2
+  exit 1
+fi
 
 uv run -q --no-project --with pyyaml python - "$user_data" "$fqdn" <<'EOF'
 import stat, sys, os, yaml
