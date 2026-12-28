@@ -13,3 +13,42 @@
     roles:
       - cloudalchemy.node_exporter
     tags: common, bootstrap
+
+  # k3s is installed once, at the minor version the cluster runs; from then
+  # on the system-upgrade-controller Plans in flux-infra upgrade it.
+  - name: Join k3s agents to the cluster
+    hosts: ~^k3s-agent
+    become: yes
+    vars:
+      k3s_channel: v1.37
+    tasks:
+      - name: Check whether k3s is installed
+        ansible.builtin.stat:
+          path: /usr/local/bin/k3s
+        register: k3s_binary
+
+      - name: Install the k3s agent
+        when: not k3s_binary.stat.exists
+        block:
+          - name: Require the cluster's join URL and token
+            ansible.builtin.assert:
+              that:
+                - lookup('env', 'K3S_URL') | length > 0
+                - lookup('env', 'K3S_TOKEN') | length > 0
+              fail_msg: "K3S_URL and K3S_TOKEN must be set; run ansible-playbook under 'fnox exec --'"
+
+          - name: Download the k3s install script
+            ansible.builtin.get_url:
+              url: https://get.k3s.io
+              dest: /root/k3s-install.sh
+              mode: "0700"
+
+          - name: Install k3s and join the cluster
+            ansible.builtin.command: /root/k3s-install.sh agent
+            environment:
+              INSTALL_K3S_CHANNEL: "{{ k3s_channel }}"
+              K3S_URL: "{{ lookup('env', 'K3S_URL') }}"
+              K3S_TOKEN: "{{ lookup('env', 'K3S_TOKEN') }}"
+              K3S_NODE_NAME: "{{ inventory_hostname }}"
+            no_log: true
+    tags: k3s, bootstrap

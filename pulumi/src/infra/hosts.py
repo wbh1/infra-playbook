@@ -110,6 +110,8 @@ class BootstrappedHost:
         tags: Tags on the Linode; the Ansible inventory groups hosts by them.
         image: The image the Linode is deployed from. Changing it replaces the
             Linode, so set it per host.
+        k3s_agent: Whether the host is a k3s agent, which site.yml joins to
+            the cluster and which sits behind the k3s firewall.
     """
 
     label: str
@@ -117,9 +119,27 @@ class BootstrappedHost:
     type: str
     tags: list[str]
     image: str
+    k3s_agent: bool = False
 
 
-BOOTSTRAPPED_HOSTS: list[BootstrappedHost] = []
+BOOTSTRAPPED_HOSTS: list[BootstrappedHost] = [
+    BootstrappedHost(
+        label="k3s-agent3.hegedus.wtf",
+        region="us-east",
+        type="g6-standard-4",
+        tags=["work"],
+        image="linode/debian13",
+        k3s_agent=True,
+    ),
+    BootstrappedHost(
+        label="k3s-agent4.hegedus.wtf",
+        region="us-east",
+        type="g6-standard-4",
+        tags=["work"],
+        image="linode/debian13",
+        k3s_agent=True,
+    ),
+]
 
 
 def public_address(instance: linode.Instance) -> pulumi.Output[str]:

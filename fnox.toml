@@ -14,3 +14,6 @@ AWS_SECRET_ACCESS_KEY = { provider = "servers", value = "pulumi state/secret_key
 PULUMI_CONFIG_PASSPHRASE = { provider = "servers", value = "pulumi state/passphrase", env = "exec", if_missing = "error" }
 # A Linode token scoped to the resources the Pulumi program manages.
 LINODE_TOKEN = { provider = "servers", value = "pulumi linode token/credential", env = "exec", if_missing = "error" }
+# The k3s cluster's join URL and token; site.yml joins new k3s agents with them.
+K3S_URL = { provider = "servers", value = "k3s agent env/K3S_URL", env = "exec", if_missing = "error" }
+K3S_TOKEN = { provider = "servers", value = "k3s agent env/K3S_TOKEN", env = "exec", if_missing = "error" }

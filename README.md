@@ -33,7 +33,8 @@ an age provider named `cache` for that key in `fnox.local.toml`:
 
 ```
 fnox sync --local-file -p cache -f WBHEGEDUS_PASSWORD_HASH ANSIBLE_PASSWORD_HASH \
-  AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY PULUMI_CONFIG_PASSPHRASE LINODE_TOKEN
+  AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY PULUMI_CONFIG_PASSPHRASE LINODE_TOKEN \
+  K3S_URL K3S_TOKEN
 ```
 
 fnox then decrypts the cached copies instead of asking 1Password. Run the sync
@@ -64,7 +65,7 @@ with root and password logins disabled.
    creates the Linode with its user-data, an A record and reverse DNS for it,
    and puts it behind the `ping-ssh-only` firewall. Then it waits for
    cloud-init to finish and runs the playbook's bootstrap tags on the host:
-   `ansible-playbook -l newhost.hegedus.wtf site.yml --tags bootstrap`.
+   `fnox exec -- ansible-playbook -l newhost.hegedus.wtf site.yml --tags bootstrap`.
 
 `fnox` reads the users' password hashes from 1Password (the "cloud-init
 password hashes" item in the Servers vault) for `cloud-init/user-data.sh`,
@@ -85,3 +86,16 @@ billed until deleted; check `linode-cli images list --is_public false`.
 
 `cloud-init/test.sh` renders a sample user-data with stand-in hashes and
 validates it against cloud-init's schema.
+
+#### k3s agents
+
+A host named `k3s-agent*` with `k3s_agent=True` in `BOOTSTRAPPED_HOSTS` is
+put behind the `k3s` firewall instead of `ping-ssh-only`. That firewall admits
+everything from the other k3s nodes, and HTTP and HTTPS from anywhere for
+Traefik. The bootstrap tags then install k3s from the `v1.37` channel and join
+the host to the cluster with `K3S_URL` and `K3S_TOKEN`, which `fnox` reads from
+the "k3s agent env" item in the Servers vault. The play only installs k3s
+where it is missing: the system-upgrade-controller Plans in
+[flux-infra](https://github.com/wbh1/flux-infra) upgrade it from then on. When
+the cluster moves to a new minor version, update `k3s_channel` in `site.yml`
+so that agents added later join at that version.

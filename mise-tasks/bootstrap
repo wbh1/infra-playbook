@@ -36,4 +36,5 @@ if ! "${ssh_to_host[@]}" sudo cloud-init status --wait; then
   exit 1
 fi
 
-ansible-playbook --flush-cache -l "$fqdn" site.yml --tags bootstrap
+# fnox supplies the k3s join URL and token for the play that joins k3s agents.
+fnox exec -- ansible-playbook --flush-cache -l "$fqdn" site.yml --tags bootstrap

@@ -8,7 +8,11 @@ instances = {host.label: hosts.declare(host) for host in hosts.HOSTS}
 bootstrapped = {
     host.label: hosts.declare_bootstrapped(host) for host in hosts.BOOTSTRAPPED_HOSTS
 }
-firewalls.declare(instances, list(bootstrapped.values()))
+firewalls.declare(
+    instances,
+    [bootstrapped[h.label] for h in hosts.BOOTSTRAPPED_HOSTS if not h.k3s_agent],
+    [bootstrapped[h.label] for h in hosts.BOOTSTRAPPED_HOSTS if h.k3s_agent],
+)
 zone_records = dns.records(instances)
 domains = {
     zone.domain: dns.declare(zone, zone_records[zone.domain]) for zone in dns.ZONES
