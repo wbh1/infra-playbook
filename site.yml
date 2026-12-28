@@ -1,7 +1,15 @@
 ---
-  - hosts: all
+  - name: Ban repeated failed SSH logins with fail2ban
+    hosts: all
     become: yes
     roles:
       - oefenweb.fail2ban
+    tags: common, bootstrap
+
+  # Kubernetes nodes get node_exporter from a DaemonSet instead.
+  - name: Export host metrics with node_exporter
+    hosts: all:!~^(k3s-|lke)
+    become: yes
+    roles:
       - cloudalchemy.node_exporter
     tags: common, bootstrap

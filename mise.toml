@@ -15,8 +15,9 @@ dir = "pulumi"
 run = "fnox exec -- pulumi"
 
 [tasks.test]
-description = "Test the cloud-init user-data and the Pulumi program"
+description = "Test the playbook's host targeting, the cloud-init user-data, and the Pulumi program"
 run = [
+  "./test-site.sh",
   "cloud-init/test.sh",
   "cd pulumi && uv run -q ruff format --check . && uv run -q ruff check . && uv run -q ty check && uv run -q pytest -q",
 ]
