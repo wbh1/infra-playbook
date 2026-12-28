@@ -26,6 +26,19 @@ mise run pulumi -- preview --diff
 mise run pulumi -- up
 ```
 
+To read those secrets without a 1Password prompt each time, cache them,
+encrypted with an age key, in `fnox.local.toml` (kept out of git). With the
+key at `~/.config/fnox/age.txt` (`age-keygen -o ~/.config/fnox/age.txt`) and
+an age provider named `cache` for that key in `fnox.local.toml`:
+
+```
+fnox sync --local-file -p cache -f WBHEGEDUS_PASSWORD_HASH ANSIBLE_PASSWORD_HASH \
+  AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY PULUMI_CONFIG_PASSPHRASE LINODE_TOKEN
+```
+
+fnox then decrypts the cached copies instead of asking 1Password. Run the sync
+again after changing any of these in 1Password.
+
 Every resource that existed before Pulumi managed it is protected, so Pulumi
 refuses to delete or replace it.
 
