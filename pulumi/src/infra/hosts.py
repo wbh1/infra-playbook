@@ -9,6 +9,13 @@ from infra.addresses import public_ipv4
 
 PROTECTED = pulumi.ResourceOptions(protect=True)
 
+# Importing a Linode records neither of the settings that only steer how it is
+# migrated or resized, so without this every preview offers to write their
+# defaults.
+IMPORTED_INSTANCE = pulumi.ResourceOptions(
+    protect=True, ignore_changes=["migrationType", "resizeDisk"]
+)
+
 
 @dataclass(frozen=True)
 class Volume:
@@ -104,7 +111,7 @@ def declare(host: Host) -> linode.Instance:
         region=host.region,
         type=host.type,
         tags=host.tags,
-        opts=PROTECTED,
+        opts=IMPORTED_INSTANCE,
     )
     disk_label = f"Debian {host.debian_release} Disk"
     root = linode.InstanceDisk(
