@@ -12,3 +12,5 @@ ANSIBLE_PASSWORD_HASH = { provider = "servers", value = "cloud-init password has
 AWS_ACCESS_KEY_ID = { provider = "servers", value = "pulumi state/access_key", env = "exec", if_missing = "error" }
 AWS_SECRET_ACCESS_KEY = { provider = "servers", value = "pulumi state/secret_key", env = "exec", if_missing = "error" }
 PULUMI_CONFIG_PASSPHRASE = { provider = "servers", value = "pulumi state/passphrase", env = "exec", if_missing = "error" }
+# A Linode token scoped to the resources the Pulumi program manages.
+LINODE_TOKEN = { provider = "servers", value = "pulumi linode token/credential", env = "exec", if_missing = "error" }
