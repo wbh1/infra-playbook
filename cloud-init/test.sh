@@ -46,6 +46,7 @@ with open(path) as f:
 
 assert config["fqdn"] == fqdn
 assert config["prefer_fqdn_over_hostname"] is True
+assert config["manage_etc_hosts"] is True, "hostname must resolve (sudo, hostname -f)"
 assert config["disable_root"] is True
 assert config["ssh_pwauth"] is False
 

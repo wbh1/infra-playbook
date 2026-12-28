@@ -13,7 +13,7 @@ This repo houses my site playbook for my personal infrastructure.
 `ansible-playbook site.yml`
 
 ### Bootstrapping
-New Linodes are bootstrapped with cloud-init (Debian images). It creates the
+New Linodes are bootstrapped with cloud-init (tested on Debian 13). It creates the
 `wbhegedus` and `ansible` users, sets the hostname, and moves sshd to port 2222
 with root and password logins disabled.
 
@@ -23,7 +23,7 @@ with root and password logins disabled.
    `ansible-playbook -i localhost, cloud-init.yml -e fqdn=newhost.hegedus.wtf`
 2. Create the Linode with it:
 
-   `linode-cli linodes create --label newhost.hegedus.wtf --image linode/debian12 --metadata.user_data "$(base64 --wrap=0 cloud-init/rendered/newhost.hegedus.wtf.yml)" ...`
+   `linode-cli linodes create --label newhost.hegedus.wtf --image linode/debian13 --metadata.user_data "$(base64 --wrap=0 cloud-init/rendered/newhost.hegedus.wtf.yml)" ...`
 3. Run the rest of the playbook against it:
 
    `ansible-playbook -l newhost.hegedus.wtf site.yml --tags bootstrap`
