@@ -1,0 +1,160 @@
+"""Linodes, with their disks, boot configs, and attached volumes."""
+
+from dataclasses import dataclass
+
+import pulumi
+import pulumi_linode as linode
+
+from infra.addresses import public_ipv4
+
+PROTECTED = pulumi.ResourceOptions(protect=True)
+
+
+@dataclass(frozen=True)
+class Volume:
+    """A block storage volume attached to a host as /dev/sdc."""
+
+    label: str
+    size_gb: int
+
+
+@dataclass(frozen=True)
+class Host:
+    """A Linode booted from one root disk, with a swap disk beside it.
+
+    Attributes:
+        label: The Linode's label, which is also its fully qualified name.
+        region: The Linode region the host runs in.
+        type: The Linode plan.
+        tags: Tags on the Linode; the Ansible inventory groups hosts by them.
+        debian_release: The Debian release the root disk was deployed from.
+        root_size_mb: The size of the root disk.
+        volume: A block storage volume attached to the host, if any.
+        reverse_dns: Whether the host's IPv4 address resolves back to its label.
+    """
+
+    label: str
+    region: str
+    type: str
+    tags: list[str]
+    debian_release: int
+    root_size_mb: int
+    volume: Volume | None = None
+    reverse_dns: bool = False
+
+
+HOSTS = [
+    Host(
+        label="wbhegedus.me",
+        region="us-east",
+        type="g6-nanode-1",
+        tags=["blog", "personal"],
+        debian_release=10,
+        root_size_mb=25088,
+    ),
+    Host(
+        label="k3s-server1.hegedus.wtf",
+        region="us-east",
+        type="g6-standard-2",
+        tags=["work"],
+        debian_release=11,
+        root_size_mb=50688,
+        reverse_dns=True,
+    ),
+    Host(
+        label="k3s-agent1.hegedus.wtf",
+        region="us-east",
+        type="g6-standard-2",
+        tags=["work"],
+        debian_release=11,
+        root_size_mb=81408,
+        reverse_dns=True,
+    ),
+    Host(
+        label="k3s-agent2.hegedus.wtf",
+        region="us-east",
+        type="g6-standard-2",
+        tags=["work"],
+        debian_release=11,
+        root_size_mb=81408,
+        reverse_dns=True,
+    ),
+    Host(
+        label="books.hegedus.wtf",
+        region="us-ord",
+        type="g6-standard-2",
+        tags=["audiobookshelf", "personal"],
+        debian_release=12,
+        root_size_mb=81408,
+        volume=Volume(label="audiobookshelf-ord2", size_gb=200),
+    ),
+]
+
+
+def public_address(instance: linode.Instance) -> pulumi.Output[str]:
+    """Returns the instance's public IPv4 address."""
+    return instance.ipv4s.apply(public_ipv4)
+
+
+def declare(host: Host) -> linode.Instance:
+    """Declares a host's Linode, disks, boot config, volume, and reverse DNS."""
+    instance = linode.Instance(
+        host.label,
+        label=host.label,
+        region=host.region,
+        type=host.type,
+        tags=host.tags,
+        opts=PROTECTED,
+    )
+    disk_label = f"Debian {host.debian_release} Disk"
+    root = linode.InstanceDisk(
+        f"{host.label}-root",
+        linode_id=instance.id.apply(int),
+        label=disk_label,
+        image=f"linode/debian{host.debian_release}",
+        filesystem="ext4",
+        size=host.root_size_mb,
+        opts=PROTECTED,
+    )
+    swap = linode.InstanceDisk(
+        f"{host.label}-swap",
+        linode_id=instance.id.apply(int),
+        label="512 MB Swap Image",
+        filesystem="swap",
+        size=512,
+        opts=PROTECTED,
+    )
+    devices: list[linode.InstanceConfigDeviceArgs] = [
+        linode.InstanceConfigDeviceArgs(device_name="sda", disk_id=root.id.apply(int)),
+        linode.InstanceConfigDeviceArgs(device_name="sdb", disk_id=swap.id.apply(int)),
+    ]
+    if host.volume is not None:
+        volume = linode.Volume(
+            host.volume.label,
+            label=host.volume.label,
+            region=host.region,
+            size=host.volume.size_gb,
+            linode_id=instance.id.apply(int),
+            opts=PROTECTED,
+        )
+        devices.append(
+            linode.InstanceConfigDeviceArgs(
+                device_name="sdc", volume_id=volume.id.apply(int)
+            )
+        )
+    linode.InstanceConfig(
+        f"{host.label}-boot",
+        linode_id=instance.id.apply(int),
+        label=f"My {disk_label} Profile",
+        kernel="linode/grub2",
+        device=devices,
+        opts=PROTECTED,
+    )
+    if host.reverse_dns:
+        linode.Rdns(
+            host.label,
+            address=public_address(instance),
+            rdns=host.label,
+            opts=PROTECTED,
+        )
+    return instance
