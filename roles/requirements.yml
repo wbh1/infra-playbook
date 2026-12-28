@@ -4,8 +4,6 @@ collections:
     version: 6.0.1
 
 roles:
-  - src: cloudalchemy.grafana
-
   - src: oefenweb.fail2ban
     version: v3.4.1
 
