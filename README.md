@@ -80,8 +80,8 @@ mise run pulumi -- state unprotect 'urn:pulumi:prod::infra::linode:index/instanc
 mise run pulumi -- up
 ```
 
-Linode then keeps the deleted Linode's disks as private images, which are
-billed until deleted (`linode-cli images list --is_public false`).
+Linode sometimes keeps a deleted Linode's disks as private images, which are
+billed until deleted; check `linode-cli images list --is_public false`.
 
 `cloud-init/test.sh` renders a sample user-data with stand-in hashes and
 validates it against cloud-init's schema.
