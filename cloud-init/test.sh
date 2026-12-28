@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Renders the cloud-init user-data for a sample host, validates it against
-# cloud-init's own schema, and checks the settings the rest of site.yml
-# depends on (users, sudo, hostname, sshd port).
+# Renders the cloud-init user-data for a sample host with stand-in password
+# hashes, validates it against cloud-init's own schema, and checks the settings
+# the rest of site.yml depends on (users, sudo, hostname, sshd port).
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -12,9 +12,32 @@ trap 'rm -rf "$out_dir"' EXIT
 
 fqdn="test1.hegedus.wtf"
 user_data="$out_dir/$fqdn.yml"
+export WBHEGEDUS_PASSWORD_HASH='$6$wbhegedussalt$wbhegedushash'
+export ANSIBLE_PASSWORD_HASH='$6$ansiblesalt$ansiblehash'
 
 cd "$repo_root"
-ansible-playbook -i localhost, cloud-init.yml -e "fqdn=$fqdn" -e "user_data_dir=$out_dir" >/dev/null
+
+# Each case leaves out or breaks one input; the script must fail without
+# printing any user-data.
+expect_refusal() {
+  local description="$1"; shift
+  if env "$@" cloud-init/user-data.sh "${fqdn_arg-$fqdn}" >"$out_dir/refused.out" 2>"$out_dir/refused.err"; then
+    echo "FAIL: expected refusal when $description" >&2; exit 1
+  fi
+  if [[ -s "$out_dir/refused.out" ]]; then
+    echo "FAIL: printed user-data when $description" >&2; exit 1
+  fi
+  if [[ ! -s "$out_dir/refused.err" ]]; then
+    echo "FAIL: gave no reason when $description" >&2; exit 1
+  fi
+}
+expect_refusal "a hash is unset" -u ANSIBLE_PASSWORD_HASH
+expect_refusal "a hash is empty" WBHEGEDUS_PASSWORD_HASH=
+expect_refusal "a hash is not SHA-512 crypt" WBHEGEDUS_PASSWORD_HASH=hunter2
+fqdn_arg=newhost expect_refusal "the hostname is not fully qualified"
+fqdn_arg= expect_refusal "no hostname is given"
+
+cloud-init/user-data.sh "$fqdn" >"$user_data"
 
 if [[ ! -d "$cloud_init_src" ]]; then
   mkdir -p "$cloud_init_src"
@@ -33,11 +56,12 @@ if ! PYTHONPATH="$cloud_init_src" uv run -q --no-project --python 3.12 \
   exit 1
 fi
 
-uv run -q --no-project --with pyyaml python - "$user_data" "$fqdn" <<'EOF'
-import stat, sys, os, yaml
+uv run -q --no-project --with pyyaml python - "$user_data" "$fqdn" group_vars/all.yml <<'EOF'
+import os, sys, yaml
 
-path, fqdn = sys.argv[1], sys.argv[2]
-assert stat.S_IMODE(os.stat(path).st_mode) == 0o600, "user-data must be mode 0600"
+path, fqdn, group_vars = sys.argv[1:4]
+with open(group_vars) as f:
+    sshd_port = yaml.safe_load(f)["sshd_port"]
 
 with open(path) as f:
     assert f.readline().rstrip() == "#cloud-config", "first line must be #cloud-config"
@@ -45,6 +69,7 @@ with open(path) as f:
     config = yaml.safe_load(f)
 
 assert config["fqdn"] == fqdn
+assert config["hostname"] == fqdn.split(".")[0]
 assert config["prefer_fqdn_over_hostname"] is True
 assert config["manage_etc_hosts"] is True, "hostname must resolve (sudo, hostname -f)"
 assert config["disable_root"] is True
@@ -55,8 +80,9 @@ assert set(users) == {"wbhegedus", "ansible"}, "no distro default user"
 for user in users.values():
     assert user["shell"] == "/bin/bash"
     assert user["lock_passwd"] is False
-    assert user["passwd"].startswith("$6$"), "passwd must be a crypt hash"
     assert len(user["ssh_authorized_keys"]) == 1
+assert users["wbhegedus"]["passwd"] == os.environ["WBHEGEDUS_PASSWORD_HASH"]
+assert users["ansible"]["passwd"] == os.environ["ANSIBLE_PASSWORD_HASH"]
 assert users["wbhegedus"]["groups"] == "sudo"
 assert "sudo" not in users["wbhegedus"]
 assert users["ansible"]["sudo"] == "ALL=(ALL) NOPASSWD:ALL"
@@ -64,7 +90,8 @@ assert users["ansible"]["sudo"] == "ALL=(ALL) NOPASSWD:ALL"
 sshd_files = [f for f in config["write_files"] if f["path"].startswith("/etc/ssh/sshd_config.d/")]
 assert len(sshd_files) == 1
 sshd_lines = set(sshd_files[0]["content"].splitlines())
-assert {"Port 2222", "PermitRootLogin no", "PasswordAuthentication no"} <= sshd_lines, sshd_lines
+assert {f"Port {sshd_port}", "PermitRootLogin no", "PasswordAuthentication no"} <= sshd_lines, \
+    f"sshd drop-in must match sshd_port in group_vars/all.yml: {sshd_lines}"
 assert any("systemctl restart ssh" in " ".join(map(str, c)) if isinstance(c, list) else "systemctl restart ssh" in c
            for c in config["runcmd"])
 print("cloud-init user-data checks passed")

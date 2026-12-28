@@ -1,7 +1,7 @@
 #cloud-config
-# {{ ansible_managed }}
-fqdn: {{ fqdn }}
-hostname: {{ fqdn.split('.') | first }}
+# Rendered by cloud-init/user-data.sh, which fills in the ${...} values.
+fqdn: ${FQDN}
+hostname: ${SHORT_HOSTNAME}
 prefer_fqdn_over_hostname: true
 manage_etc_hosts: true
 
@@ -12,26 +12,26 @@ users:
   - name: wbhegedus
     groups: sudo
     shell: /bin/bash
-    passwd: "{{ wbhegedus_password }}"
+    passwd: "${WBHEGEDUS_PASSWORD_HASH}"
     lock_passwd: false
     ssh_authorized_keys:
-      - "{{ ssh_authorized_key }}"
+      - &ssh_key "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBp4hCY1B8PQeWKHi9CRhpH/QkaZlnTryCI7W09qG6tS Framework Laptop SSH Key"
   - name: ansible
     shell: /bin/bash
-    passwd: "{{ ansible_user_password }}"
+    passwd: "${ANSIBLE_PASSWORD_HASH}"
     lock_passwd: false
     sudo: "ALL=(ALL) NOPASSWD:ALL"
     ssh_authorized_keys:
-      - "{{ ssh_authorized_key }}"
+      - *ssh_key
 
 # Sorts ahead of cloud-init's own 50-cloud-init.conf; sshd uses the first value it reads.
 write_files:
   - path: /etc/ssh/sshd_config.d/10-hardening.conf
     permissions: "0644"
     content: |
-{% for option, value in sshd.items() %}
-      {{ option }} {{ ('yes' if value else 'no') if value is boolean else value }}
-{% endfor %}
+      Port 2222
+      PermitRootLogin no
+      PasswordAuthentication no
 
 runcmd:
   - [sh, -c, "sshd -t && systemctl restart ssh"]
