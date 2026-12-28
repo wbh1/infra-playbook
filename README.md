@@ -34,18 +34,29 @@ New Linodes are bootstrapped with cloud-init (tested on Debian 13). It creates t
 `wbhegedus` and `ansible` users, sets the hostname, and moves sshd to port 2222
 with root and password logins disabled.
 
-1. Create the Linode with user-data rendered for it. `fnox` reads the users'
-   password hashes from 1Password (the "cloud-init password hashes" item in the
-   Servers vault), so nothing with the hashes is written to disk:
+1. Add the host to `BOOTSTRAPPED_HOSTS` in `pulumi/src/infra/hosts.py`:
 
+   ```python
+   BOOTSTRAPPED_HOSTS: list[BootstrappedHost] = [
+       BootstrappedHost(
+           label="newhost.hegedus.wtf",
+           region="us-east",
+           type="g6-nanode-1",
+           tags=["personal"],
+           image="linode/debian13",
+       ),
+   ]
    ```
-   user_data="$(fnox exec -- cloud-init/user-data.sh newhost.hegedus.wtf)" &&
-     linode-cli linodes create --label newhost.hegedus.wtf --image linode/debian13 \
-       --metadata.user_data "$(printf '%s\n' "$user_data" | base64 --wrap=0)" ...
-   ```
-2. Run the rest of the playbook against it:
+2. Run `mise run bootstrap newhost.hegedus.wtf`. It runs `pulumi up`, which
+   creates the Linode with its user-data, an A record and reverse DNS for it,
+   and puts it behind the `ping-ssh-only` firewall. Then it waits for
+   cloud-init to finish and runs the playbook's bootstrap tags on the host:
+   `ansible-playbook -l newhost.hegedus.wtf site.yml --tags bootstrap`.
 
-   `ansible-playbook -l newhost.hegedus.wtf site.yml --tags bootstrap`
+`fnox` reads the users' password hashes from 1Password (the "cloud-init
+password hashes" item in the Servers vault) for `cloud-init/user-data.sh`,
+which Pulumi runs to render the user-data; Pulumi keeps the result encrypted
+in its state.
 
 `cloud-init/test.sh` renders a sample user-data with stand-in hashes and
 validates it against cloud-init's schema.

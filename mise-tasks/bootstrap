@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+#MISE description="Create a host in BOOTSTRAPPED_HOSTS with Pulumi, then run the playbook's bootstrap tags on it"
+#USAGE arg "<fqdn>" help="The host's label in pulumi/src/infra/hosts.py, e.g. newhost.hegedus.wtf"
+set -euo pipefail
+
+fqdn="$usage_fqdn"
+cd "$MISE_PROJECT_ROOT"
+
+(cd pulumi && fnox exec -- pulumi up)
+
+address="$(cd pulumi && fnox exec -- pulumi stack output public_ipv4s --json |
+  jq -r --arg fqdn "$fqdn" '.[$fqdn] // empty')"
+if [[ -z "$address" ]]; then
+  echo "$fqdn is not a host in the Pulumi stack; add it to BOOTSTRAPPED_HOSTS" >&2
+  exit 1
+fi
+port="$(cd pulumi && uv run -q python -c 'from infra.playbook import sshd_port; print(sshd_port())')"
+
+# sshd only listens on $port once cloud-init has moved it there, and the
+# firewall admits nothing else, so a connection means cloud-init got that far.
+ssh_to_host=(ssh -p "$port" -o ConnectTimeout=5 -o BatchMode=yes
+  -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR
+  "ansible@$address")
+echo "Waiting for sshd on $address:$port"
+attempts=60
+until "${ssh_to_host[@]}" true 2>/dev/null; do
+  if (( --attempts == 0 )); then
+    echo "sshd on $address:$port did not answer within 10 minutes" >&2
+    exit 1
+  fi
+  sleep 10
+done
+if !"${ssh_to_host[@]}" sudo cloud-init status --wait; then
+  "${ssh_to_host[@]}" sudo cloud-init status --long >&2 || true
+  echo "cloud-init did not finish cleanly on $fqdn" >&2
+  exit 1
+fi
+
+ansible-playbook --flush-cache -l "$fqdn" site.yml --tags bootstrap
