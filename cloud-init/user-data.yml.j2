@@ -1,0 +1,36 @@
+#cloud-config
+# {{ ansible_managed }}
+fqdn: {{ fqdn }}
+hostname: {{ fqdn.split('.') | first }}
+prefer_fqdn_over_hostname: true
+
+disable_root: true
+ssh_pwauth: false
+
+users:
+  - name: wbhegedus
+    groups: sudo
+    shell: /bin/bash
+    passwd: "{{ wbhegedus_password }}"
+    lock_passwd: false
+    ssh_authorized_keys:
+      - "{{ ssh_authorized_key }}"
+  - name: ansible
+    shell: /bin/bash
+    passwd: "{{ ansible_user_password }}"
+    lock_passwd: false
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    ssh_authorized_keys:
+      - "{{ ssh_authorized_key }}"
+
+# Sorts ahead of cloud-init's own 50-cloud-init.conf; sshd uses the first value it reads.
+write_files:
+  - path: /etc/ssh/sshd_config.d/10-hardening.conf
+    permissions: "0644"
+    content: |
+{% for option, value in sshd.items() %}
+      {{ option }} {{ ('yes' if value else 'no') if value is boolean else value }}
+{% endfor %}
+
+runcmd:
+  - [sh, -c, "sshd -t && systemctl restart ssh"]
