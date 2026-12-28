@@ -30,7 +30,7 @@ until "${ssh_to_host[@]}" true 2>/dev/null; do
   fi
   sleep 10
 done
-if !"${ssh_to_host[@]}" sudo cloud-init status --wait; then
+if ! "${ssh_to_host[@]}" sudo cloud-init status --wait; then
   "${ssh_to_host[@]}" sudo cloud-init status --long >&2 || true
   echo "cloud-init did not finish cleanly on $fqdn" >&2
   exit 1
