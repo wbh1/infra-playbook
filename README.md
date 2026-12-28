@@ -58,5 +58,17 @@ password hashes" item in the Servers vault) for `cloud-init/user-data.sh`,
 which Pulumi runs to render the user-data; Pulumi keeps the result encrypted
 in its state.
 
+To retire a bootstrapped host, unprotect its Linode, take it out of
+`BOOTSTRAPPED_HOSTS`, and apply; Pulumi deletes the Linode, its A record, and
+its reverse DNS:
+
+```
+mise run pulumi -- state unprotect 'urn:pulumi:prod::infra::linode:index/instance:Instance::oldhost.hegedus.wtf'
+mise run pulumi -- up
+```
+
+Linode then keeps the deleted Linode's disks as private images, which are
+billed until deleted (`linode-cli images list --is_public false`).
+
 `cloud-init/test.sh` renders a sample user-data with stand-in hashes and
 validates it against cloud-init's schema.
