@@ -1,0 +1,30 @@
+[project]
+name = "infra"
+version = "0.1.0"
+description = "Linode infrastructure for the hosts this playbook configures"
+requires-python = ">=3.13"
+dependencies = [
+    "pulumi>=3.283.0",
+    "pulumi-linode>=6.11.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.15"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 88
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+    "ty>=1.5.0",
+]

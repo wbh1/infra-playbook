@@ -1,0 +1,9 @@
+name: infra
+description: Linode infrastructure for the hosts this playbook configures
+runtime:
+  name: python
+  options:
+    toolchain: uv
+    typechecker: ty
+backend:
+  url: s3://wbh1-pulumi-state?endpoint=us-east-1.linodeobjects.com&region=us-east-1

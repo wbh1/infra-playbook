@@ -1,8 +1,14 @@
-# Password hashes for the users cloud-init creates on new hosts; see cloud-init/user-data.sh.
+# Secrets read from the Servers vault in 1Password.
 [providers.servers]
 type = "1password"
 vault = "Servers"
 
 [secrets]
+# Password hashes for the users cloud-init creates on new hosts; see cloud-init/user-data.sh.
 WBHEGEDUS_PASSWORD_HASH = { provider = "servers", value = "cloud-init password hashes/wbhegedus", env = "exec", if_missing = "error" }
 ANSIBLE_PASSWORD_HASH = { provider = "servers", value = "cloud-init password hashes/ansible", env = "exec", if_missing = "error" }
+
+# Pulumi state lives in the wbh1-pulumi-state bucket; this key can only read and write that bucket.
+AWS_ACCESS_KEY_ID = { provider = "servers", value = "pulumi state/access_key", env = "exec", if_missing = "error" }
+AWS_SECRET_ACCESS_KEY = { provider = "servers", value = "pulumi state/secret_key", env = "exec", if_missing = "error" }
+PULUMI_CONFIG_PASSPHRASE = { provider = "servers", value = "pulumi state/passphrase", env = "exec", if_missing = "error" }

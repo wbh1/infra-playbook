@@ -1,0 +1,13 @@
+[tools]
+pulumi = "3.283.0"
+uv = "0.14.0"
+
+[env]
+# Linode Object Storage sends no response checksums, which the AWS SDK in the
+# Pulumi CLI otherwise logs about on every request to the state bucket.
+AWS_RESPONSE_CHECKSUM_VALIDATION = "when_required"
+
+[tasks.pulumi]
+description = "Run pulumi on the Linode infrastructure with its secrets from 1Password"
+dir = "pulumi"
+run = "fnox exec -- pulumi"
