@@ -1,0 +1,8 @@
+# Password hashes for the users cloud-init creates on new hosts; see cloud-init/user-data.sh.
+[providers.servers]
+type = "1password"
+vault = "Servers"
+
+[secrets]
+WBHEGEDUS_PASSWORD_HASH = { provider = "servers", value = "cloud-init password hashes/wbhegedus", env = "exec", if_missing = "error" }
+ANSIBLE_PASSWORD_HASH = { provider = "servers", value = "cloud-init password hashes/ansible", env = "exec", if_missing = "error" }
