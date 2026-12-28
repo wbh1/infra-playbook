@@ -1,4 +1,6 @@
 [tools]
+# The Linode inventory plugin needs linode-api4 in the same environment as Ansible.
+"pipx:ansible" = { version = "15.1.0", with = ["linode-api4"], expose = ["ansible-core"] }
 pulumi = "3.283.0"
 uv = "0.14.0"
 
