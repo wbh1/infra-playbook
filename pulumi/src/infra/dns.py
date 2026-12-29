@@ -101,6 +101,11 @@ def records(hosts: dict[str, linode.Instance]) -> dict[str, list[Record]]:
                 name="_atproto",
                 ttl_sec=300,
             ),
+            Record(
+                "protonmail-verification-txt",
+                "TXT",
+                "protonmail-verification=c0a24800578653641ac15473c6eb0033fa73297b",
+            ),
         ],
         "wbhegedus.me": [
             Record("apex-a", "A", public_address(blog)),
