@@ -64,16 +64,36 @@ def zone_and_name(fqdn: str, zones: list[str]) -> tuple[str, str]:
     return zone, fqdn.removesuffix(zone).removesuffix(".")
 
 
+def proton_mail_records(dkim_domain: str, spf: str) -> list[Record]:
+    """Returns the records that deliver a zone's mail to Proton and sign it.
+
+    Args:
+        dkim_domain: The zone's DKIM domain at Proton, under domains.proton.ch.
+        spf: The zone's SPF policy.
+    """
+    return [
+        Record("mx-mail", "MX", "mail.protonmail.ch", priority=10),
+        Record("mx-mailsec", "MX", "mailsec.protonmail.ch", priority=20),
+        Record("spf-txt", "TXT", spf),
+        Record("dmarc-txt", "TXT", "v=DMARC1; p=quarantine", name="_dmarc"),
+        *(
+            Record(
+                f"{selector}-dkim-cname",
+                "CNAME",
+                f"{selector}.{dkim_domain}",
+                name=f"{selector}._domainkey",
+            )
+            for selector in ["protonmail", "protonmail2", "protonmail3"]
+        ),
+    ]
+
+
 def records(hosts: dict[str, linode.Instance]) -> dict[str, list[Record]]:
     """Returns each zone's records; records for hosts track the hosts' addresses."""
     blog = hosts["wbhegedus.me"]
     k3s_server = hosts["k3s-server1.hegedus.wtf"]
     nabu_casa = "jve4mxwo4icxsb6k5m21e8c82ksfbwpc.ui.nabu.casa"
     blog_ipv6 = blog.ipv6.apply(lambda cidr: cidr.removesuffix("/128"))
-    proton_dkim = (
-        "domainkey.d5c5a3hocu35smzd4p5czktvovokvu3nbwwlpgyecrkajaynxjyzq"
-        ".domains.proton.ch"
-    )
     return {
         "hegedus.wtf": [
             Record("apex-a", "A", public_address(blog)),
@@ -106,24 +126,21 @@ def records(hosts: dict[str, linode.Instance]) -> dict[str, list[Record]]:
                 "TXT",
                 "protonmail-verification=c0a24800578653641ac15473c6eb0033fa73297b",
             ),
+            *proton_mail_records(
+                "domainkey.drix7ie7kygh2amtjtw4tsclhhf6itf7pj4dycclc5ua6aizzzvva"
+                ".domains.proton.ch",
+                "v=spf1 include:_spf.protonmail.ch ~all",
+            ),
         ],
         "wbhegedus.me": [
             Record("apex-a", "A", public_address(blog)),
             Record("apex-aaaa", "AAAA", blog_ipv6),
             Record("www-a", "A", public_address(blog), name="www"),
             Record("www-aaaa", "AAAA", blog_ipv6, name="www"),
-            Record("mx-mail", "MX", "mail.protonmail.ch", priority=10),
-            Record("mx-mailsec", "MX", "mailsec.protonmail.ch", priority=20),
-            Record("spf-txt", "TXT", "v=spf1 include:_spf.protonmail.ch mx ~all"),
-            Record("dmarc-txt", "TXT", "v=DMARC1; p=quarantine", name="_dmarc"),
-            *(
-                Record(
-                    f"{selector}-dkim-cname",
-                    "CNAME",
-                    f"{selector}.{proton_dkim}",
-                    name=f"{selector}._domainkey",
-                )
-                for selector in ["protonmail", "protonmail2", "protonmail3"]
+            *proton_mail_records(
+                "domainkey.d5c5a3hocu35smzd4p5czktvovokvu3nbwwlpgyecrkajaynxjyzq"
+                ".domains.proton.ch",
+                "v=spf1 include:_spf.protonmail.ch mx ~all",
             ),
             Record(
                 "protonmail-verification-txt",
