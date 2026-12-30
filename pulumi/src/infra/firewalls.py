@@ -11,8 +11,8 @@ PROTECTED = pulumi.ResourceOptions(protect=True)
 ANY_IPV4 = ["0.0.0.0/0"]
 ANY_IPV6 = ["::/0"]
 
-# The k3s nodes in HOSTS, which the k3s firewall admits along with the
-# bootstrapped agents behind it.
+# The k3s nodes in HOSTS, which sit behind the k3s firewall along with the
+# bootstrapped agents.
 K3S_HOSTS = [
     "k3s-server1.hegedus.wtf",
     "k3s-agent1.hegedus.wtf",
@@ -28,9 +28,9 @@ def declare(
     """Declares the firewalls and the hosts each one is attached to.
 
     Bootstrapped hosts are behind ping-ssh-only, which admits SSH on the port
-    cloud-init moves sshd to. Bootstrapped k3s agents are instead behind k3s,
-    which also admits everything from the other k3s nodes (flannel's VXLAN,
-    the kubelet, hostNetwork pods) and HTTP and HTTPS from anywhere for
+    cloud-init moves sshd to. Every k3s node is instead behind k3s, which also
+    admits everything from the other k3s nodes (the API server, flannel's
+    VXLAN, the kubelet, hostNetwork pods) and HTTP and HTTPS from anywhere for
     Traefik's service load balancer.
     """
     linode.Firewall(
@@ -137,5 +137,5 @@ def declare(
                 ipv4s=k3s_node_ipv4s,
             ),
         ],
-        linodes=[instance.id.apply(int) for instance in k3s_agents],
+        linodes=[node.id.apply(int) for node in k3s_nodes],
     )
